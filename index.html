@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Clasificación de facturas</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:#f1f4f8;color:#1f2933;font-size:16px;line-height:1.35;-webkit-text-size-adjust:100%}
+header{background:#334e68;color:#fff;padding:14px 16px 12px;position:sticky;top:0;z-index:5;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+header h1{font-size:17px;margin:0 0 2px;font-weight:700}
+header .sub{font-size:13px;opacity:.85}
+.barra{height:8px;background:rgba(255,255,255,.25);border-radius:4px;margin-top:10px;overflow:hidden}
+.barra i{display:block;height:100%;width:0;background:#48bb78;border-radius:4px;transition:width .3s}
+.avance{font-size:13px;margin-top:5px;display:flex;justify-content:space-between}
+main{max-width:760px;margin:0 auto;padding:12px 12px 110px}
+.filtros{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.filtros input,.filtros select{flex:1 1 150px;min-width:0;padding:11px 12px;border:1px solid #cbd2d9;border-radius:10px;font-size:16px;background:#fff;color:inherit}
+.chips{display:flex;gap:6px;margin-bottom:12px}
+.chips button{flex:1;padding:9px 6px;border:1px solid #cbd2d9;background:#fff;border-radius:999px;font-size:14px;color:#334e68;font-weight:600}
+.chips button.on{background:#334e68;color:#fff;border-color:#334e68}
+.ayuda{background:#fff8e1;border:1px solid #f0d58c;border-radius:12px;padding:12px 14px;font-size:14px;margin-bottom:12px}
+.ayuda b{display:block;margin-bottom:4px}
+.ayuda button{margin-top:8px;border:0;background:none;color:#334e68;font-weight:700;padding:0;font-size:14px}
+.prov{background:#fff;border-radius:14px;margin-bottom:10px;box-shadow:0 1px 3px rgba(0,0,0,.08);border-left:6px solid #f0b429;overflow:hidden}
+.prov.ok{border-left-color:#38a169}
+.prov.sug{border-left-color:#4299e1}
+.cab{padding:12px 14px 6px}
+.nom{font-weight:700;font-size:16px}
+.det{font-size:13px;color:#627d98;margin-top:2px;display:flex;justify-content:space-between;gap:8px}
+.det b{color:#1f2933;white-space:nowrap}
+.fila{padding:4px 14px 12px}
+select.cta{width:100%;padding:12px;border:2px solid #f0b429;border-radius:10px;font-size:16px;background:#fffdf5;color:inherit}
+select.cta.ok{border-color:#38a169;background:#f0fff4}
+select.cta.sug{border-color:#4299e1;background:#ebf8ff}
+.nota{font-size:12px;color:#2b6cb0;margin-top:4px}
+.mas{display:block;width:100%;text-align:left;border:0;border-top:1px solid #e4e7eb;background:#f8fafc;padding:10px 14px;font-size:14px;color:#334e68;font-weight:600}
+.docs{display:none;border-top:1px solid #e4e7eb}
+.prov.abierto .docs{display:block}
+.doc{padding:10px 14px;border-bottom:1px solid #eef1f4}
+.doc:last-child{border-bottom:0}
+.doc .l1{display:flex;justify-content:space-between;gap:8px;font-size:14px}
+.doc .l1 b{white-space:nowrap}
+.doc .l2{font-size:12px;color:#627d98;margin:1px 0 6px}
+.doc.nc .l1 b{color:#c53030}
+.doc select{padding:9px;font-size:15px}
+.doc textarea{width:100%;margin-top:6px;padding:8px;border:1px solid #cbd2d9;border-radius:8px;font:inherit;font-size:14px;resize:vertical;min-height:38px}
+.vacio{text-align:center;color:#627d98;padding:40px 10px}
+footer{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #d9e2ec;padding:10px 12px calc(10px + env(safe-area-inset-bottom));box-shadow:0 -2px 8px rgba(0,0,0,.08)}
+footer div{max-width:760px;margin:0 auto}
+.btn{display:block;width:100%;padding:14px;border:0;border-radius:12px;background:#2f855a;color:#fff;font-size:17px;font-weight:700}
+.btn.sec{background:#fff;color:#334e68;border:2px solid #334e68;margin-top:8px}
+.btn.gris{background:#e4e7eb;color:#1f2933;margin-top:8px}
+.modal{position:fixed;inset:0;background:rgba(16,42,67,.6);display:none;align-items:flex-end;justify-content:center;z-index:10}
+.modal.on{display:flex}
+.caja{background:#fff;width:100%;max-width:560px;border-radius:18px 18px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));max-height:92vh;overflow:auto}
+.caja h2{margin:0 0 6px;font-size:19px;color:#334e68}
+.caja p{margin:6px 0 12px;font-size:15px}
+.caja input,.caja select{width:100%;padding:12px;border:1px solid #cbd2d9;border-radius:10px;font-size:16px;margin-bottom:10px;background:#fff}
+.aviso{background:#fff8e1;border-radius:10px;padding:10px 12px;font-size:14px;margin-bottom:12px}
+.listo{background:#f0fff4;border:1px solid #9ae6b4;border-radius:10px;padding:10px 12px;font-size:14px;margin-top:10px;display:none}
+#error{max-width:560px;margin:60px auto;padding:24px;background:#fff;border-radius:14px;text-align:center}
+@media(min-width:700px){.modal{align-items:center}.caja{border-radius:18px}}
+</style>
+</head>
+<body>
+<div id="app" hidden>
+<header>
+  <h1 id="tit">Clasificación de facturas</h1>
+  <div class="sub" id="sub"></div>
+  <div class="barra"><i id="bar"></i></div>
+  <div class="avance"><span id="av"></span><span id="guardado"></span></div>
+</header>
+<main>
+  <div class="ayuda" id="ayuda">
+    <b>¿Qué debe hacer?</b>
+    Indique a qué corresponde cada compra eligiendo una cuenta de la lista. Si todas las facturas de un proveedor son de lo mismo, basta elegirla una vez. Las azules ya traen una sugerencia: revísela. Al terminar pulse <b style="display:inline">Enviar respuesta</b>. Puede cerrar y seguir después: su avance queda guardado en este equipo.
+    <br><button type="button" id="okAyuda">Entendido</button>
+  </div>
+  <div class="filtros">
+    <input id="buscar" type="search" placeholder="Buscar proveedor o folio" autocomplete="off">
+    <select id="mes"></select>
+  </div>
+  <div class="chips">
+    <button type="button" data-f="pend" class="on">Pendientes</button>
+    <button type="button" data-f="sug">Sugeridas</button>
+    <button type="button" data-f="todas">Todas</button>
+  </div>
+  <div id="lista"></div>
+</main>
+<footer><div><button class="btn" id="enviar" type="button">Enviar respuesta</button></div></footer>
+</div>
+
+<div class="modal" id="mCuenta"><div class="caja">
+  <h2>Agregar cuenta nueva</h2>
+  <p>Escriba el nombre de la cuenta que falta en la lista.</p>
+  <select id="ncCat"><option>GASTOS</option><option>ACTIVOS</option><option>COSTOS</option><option>OTROS</option></select>
+  <input id="ncNom" placeholder="Ejemplo: Fletes" maxlength="60" autocomplete="off">
+  <button class="btn" id="ncOk" type="button">Agregar</button>
+  <button class="btn gris" id="ncNo" type="button">Cancelar</button>
+</div></div>
+
+<div class="modal" id="mEnviar"><div class="caja">
+  <h2>Enviar respuesta</h2>
+  <div class="aviso" id="resumen"></div>
+  <p>Elija cómo enviársela a su contador. Sus datos no se suben a ningún servidor: usted envía la respuesta directamente.</p>
+  <button class="btn" id="compartir" type="button">Compartir por WhatsApp o correo</button>
+  <button class="btn sec" id="copiar" type="button">Copiar respuesta para pegarla en un mensaje</button>
+  <button class="btn sec" id="bajar" type="button">Descargar archivo de respuesta</button>
+  <div class="listo" id="listo"></div>
+  <button class="btn gris" id="cerrar" type="button">Volver</button>
+</div></div>
+
+<div id="error" hidden>
+  <h2>No se pudo abrir el formulario</h2>
+  <p id="errTxt">El enlace está incompleto. Pida a su contador que se lo envíe nuevamente, o que le mande el formulario como archivo.</p>
+</div>
+
+<script>
+"use strict";
+var DATOS_INCLUIDOS = "/*DATOS*/";
+var TIPOS = {29:"Factura de inicio",30:"Factura",32:"Factura exenta",33:"Factura electrónica",34:"Factura exenta electrónica",35:"Boleta",38:"Boleta exenta",39:"Boleta electrónica",40:"Liquidación factura",41:"Boleta exenta electrónica",43:"Liquidación factura electrónica",45:"Factura de compra",46:"Factura de compra electrónica",48:"Comprobante de pago electrónico",55:"Nota de débito",56:"Nota de débito electrónica",60:"Nota de crédito",61:"Nota de crédito electrónica",110:"Factura de exportación electrónica",111:"Nota de débito de exportación electrónica",112:"Nota de crédito de exportación electrónica",914:"Declaración de ingreso (DIN)"};
+var MESES = ["","Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
+var NUEVA = "__nueva__";
+
+/* ---------- utilidades de codificación ---------- */
+function b64aBytes(s){
+  s = s.replace(/-/g,"+").replace(/_/g,"/").replace(/[^A-Za-z0-9+\/]/g,"");
+  while (s.length % 4) s += "=";
+  var b = atob(s), a = new Uint8Array(b.length);
+  for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i);
+  return a;
+}
+function bytesAb64(a){
+  var s = "";
+  for (var i = 0; i < a.length; i += 8192) s += String.fromCharCode.apply(null, a.subarray(i, i + 8192));
+  return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+}
+function utf8aBytes(t){
+  if (window.TextEncoder) return new TextEncoder().encode(t);
+  var s = unescape(encodeURIComponent(t)), a = new Uint8Array(s.length);
+  for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
+  return a;
+}
+function bytesAutf8(a){
+  if (window.TextDecoder) return new TextDecoder("utf-8").decode(a);
+  var s = "";
+  for (var i = 0; i < a.length; i++) s += String.fromCharCode(a[i]);
+  return decodeURIComponent(escape(s));
+}
+function inflar(src){
+  var pos = 0, bit = 0, nb = 0, out = [], fin, tipo, i, s, len, d, k, tl, td;
+  var LB=[3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258],
+      LE=[0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0],
+      DB=[1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577],
+      DE=[0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13],
+      ORD=[16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15];
+  function bits(n){
+    while (nb < n){ if (pos >= src.length) throw new Error("datos"); bit |= src[pos++] << nb; nb += 8; }
+    var v = bit & ((1 << n) - 1); bit >>>= n; nb -= n; return v;
+  }
+  function tabla(lens){
+    var cnt = new Uint16Array(16), sym = new Uint16Array(lens.length), offs = new Uint16Array(16), j;
+    for (j = 0; j < lens.length; j++) cnt[lens[j]]++;
+    cnt[0] = 0;
+    for (j = 1; j < 16; j++) offs[j] = offs[j-1] + cnt[j-1];
+    for (j = 0; j < lens.length; j++) if (lens[j]) sym[offs[lens[j]]++] = j;
+    return {c:cnt, s:sym};
+  }
+  function dec(t){
+    var code = 0, first = 0, index = 0;
+    for (var l = 1; l < 16; l++){
+      code |= bits(1);
+      var c = t.c[l];
+      if (code - c < first) return t.s[index + (code - first)];
+      index += c; first += c; first <<= 1; code <<= 1;
+    }
+    throw new Error("datos");
+  }
+  do {
+    fin = bits(1); tipo = bits(2);
+    if (tipo === 0){
+      bit = 0; nb = 0;
+      len = src[pos] | (src[pos+1] << 8); pos += 4;
+      while (len--) out.push(src[pos++]);
+    } else if (tipo === 3) { throw new Error("datos"); }
+    else {
+      var lens;
+      if (tipo === 1){
+        lens = new Uint8Array(288);
+        for (i = 0; i < 288; i++) lens[i] = i < 144 ? 8 : i < 256 ? 9 : i < 280 ? 7 : 8;
+        tl = tabla(lens);
+        lens = new Uint8Array(30);
+        for (i = 0; i < 30; i++) lens[i] = 5;
+        td = tabla(lens);
+      } else {
+        var hlit = bits(5) + 257, hdist = bits(5) + 1, hclen = bits(4) + 4, cl = new Uint8Array(19);
+        for (i = 0; i < hclen; i++) cl[ORD[i]] = bits(3);
+        var t = tabla(cl);
+        lens = new Uint8Array(hlit + hdist); i = 0;
+        while (i < hlit + hdist){
+          s = dec(t);
+          if (s < 16) lens[i++] = s;
+          else {
+            var prev = 0, rep;
+            if (s === 16){ prev = lens[i-1]; rep = 3 + bits(2); }
+            else if (s === 17) rep = 3 + bits(3);
+            else rep = 11 + bits(7);
+            while (rep--) lens[i++] = prev;
+          }
+        }
+        tl = tabla(lens.subarray(0, hlit)); td = tabla(lens.subarray(hlit));
+      }
+      for (;;){
+        s = dec(tl);
+        if (s < 256) out.push(s);
+        else if (s === 256) break;
+        else {
+          s -= 257; len = LB[s] + bits(LE[s]);
+          s = dec(td); d = DB[s] + bits(DE[s]);
+          if (d > out.length) throw new Error("datos");
+          for (k = 0; k < len; k++) out.push(out[out.length - d]);
+        }
+      }
+    }
+  } while (!fin);
+  return new Uint8Array(out);
+}
+function hash(t){ var h = 5381; for (var i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
+function miles(n){ var s = String(Math.abs(n)).replace(/\B(?=(\d{3})+(?!\d))/g, "."); return (n < 0 ? "-$" : "$") + s; }
+function esc(t){ return String(t).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+function sinTildes(t){ t = String(t).toLowerCase(); return t.normalize ? t.normalize("NFD").replace(/[̀-ͯ]/g, "") : t; }
+function $(id){ return document.getElementById(id); }
+
+/* ---------- carga de datos ---------- */
+var D, CLAVE, estado, filtro = "pend", grupos = [];
+function cargar(){
+  var crudo = DATOS_INCLUIDOS.length > 20 ? DATOS_INCLUIDOS : (location.hash || "").replace(/^#/, "");
+  if (!crudo) throw new Error("vacio");
+  var bytes = b64aBytes(crudo.slice(1));
+  if (crudo.charAt(0) === "z") bytes = inflar(bytes);
+  D = JSON.parse(bytesAutf8(bytes));
+  if (!D || !D.d || !D.k || !D.s) throw new Error("formato");
+  CLAVE = "clasif-" + hash(crudo);
+  estado = {a:{}, c:{}, k:[]};          // a: índice doc -> cuenta, c: comentarios, k: cuentas nuevas
+  try { var g = JSON.parse(localStorage.getItem(CLAVE) || "null"); if (g && g.a) estado = g; } catch(e){}
+  // doc: [periodo, tipo, folio, proveedor, fecha AAMMDD, total, cuenta(-1), sugerida]
+  D.d.forEach(function(d, i){
+    if (!(i in estado.a) && d[6] >= 0 && !d[7]) estado.a[i] = D.k[d[6]][1];
+  });
+}
+function guardar(){
+  try { localStorage.setItem(CLAVE, JSON.stringify(estado)); $("guardado").textContent = "Avance guardado ✓"; } catch(e){}
+}
+function cuentas(){ return D.k.concat(estado.k); }
+function valor(i){ return (i in estado.a) ? estado.a[i] : ""; }
+function sugerida(i){ var d = D.d[i]; return !(i in estado.a) && d[7] && d[6] >= 0 ? D.k[d[6]][1] : ""; }
+function mostrado(i){ return valor(i) || sugerida(i); }
+
+/* ---------- dibujo ---------- */
+function opciones(sel){
+  var h = '<option value="">— Elija la cuenta —</option>', cats = [], porCat = {};
+  cuentas().forEach(function(c){ if (!porCat[c[0]]){ porCat[c[0]] = []; cats.push(c[0]); } porCat[c[0]].push(c[1]); });
+  cats.forEach(function(cat){
+    h += '<optgroup label="' + esc(cat) + '">';
+    porCat[cat].forEach(function(n){ h += '<option' + (n === sel ? " selected" : "") + ">" + esc(n) + "</option>"; });
+    h += "</optgroup>";
+  });
+  return h + '<option value="' + NUEVA + '">➕ Agregar cuenta nueva…</option>';
+}
+function fecha(n){ var s = ("000000" + n).slice(-6); return s.slice(4) + "-" + s.slice(2,4) + "-20" + s.slice(0,2); }
+function clase(i){ return valor(i) ? "ok" : sugerida(i) ? "sug" : ""; }
+function dibujar(){
+  var q = sinTildes($("buscar").value.trim()), mes = $("mes").value, porProv = {}, orden = [];
+  D.d.forEach(function(d, i){
+    if (mes !== "" && String(d[0]) !== mes) return;
+    var st = clase(i);
+    if (filtro === "pend" && st === "ok") return;
+    if (filtro === "sug" && st !== "sug") return;
+    var p = D.s[d[3]];
+    if (q && sinTildes(p[1] + " " + p[0] + " " + d[2]).indexOf(q) < 0) return;
+    if (!porProv[d[3]]){ porProv[d[3]] = []; orden.push(d[3]); }
+    porProv[d[3]].push(i);
+  });
+  orden.sort(function(a, b){ return porProv[b].length - porProv[a].length || D.s[a][1].localeCompare(D.s[b][1]); });
+  grupos = orden.map(function(p){ return porProv[p]; });
+  var h = "";
+  grupos.forEach(function(ids, g){
+    var p = D.s[D.d[ids[0]][3]], total = 0, vals = {}, st = {ok:0, sug:0, "":0};
+    ids.forEach(function(i){ total += D.d[i][5]; vals[mostrado(i)] = 1; st[clase(i)]++; });
+    var comun = Object.keys(vals).length === 1 ? Object.keys(vals)[0] : null;
+    var cls = st[""] ? "" : st.sug ? "sug" : "ok";
+    h += '<div class="prov ' + cls + '" data-g="' + g + '"><div class="cab"><div class="nom">' + esc(p[1]) + '</div>' +
+         '<div class="det"><span>' + (ids.length === 1 ? unaLinea(ids[0]) : ids.length + " documentos · RUT " + esc(p[0])) +
+         "</span><b>" + miles(total) + "</b></div></div>" +
+         '<div class="fila"><select class="cta ' + cls + '" data-g="' + g + '">' +
+         (comun === null ? '<option value="" selected>— Varias cuentas (ver detalle) —</option>' + opciones("").replace(/^<option value="">[^<]*<\/option>/, "") : opciones(comun)) +
+         "</select>" + (cls === "sug" ? '<div class="nota">Sugerencia automática: confirme o cambie.' +
+         ' <a href="#" data-conf="' + g + '">Confirmar</a></div>' : "") + "</div>" +
+         '<button type="button" class="mas" data-abre="' + g + '">' +
+         (ids.length === 1 ? "Agregar comentario" : "Ver las " + ids.length + " facturas por separado") + "</button>" +
+         '<div class="docs">' + ids.map(unDoc).join("") + "</div></div>";
+  });
+  $("lista").innerHTML = h || '<div class="vacio">' + (filtro === "pend" && !q ? "🎉 No quedan facturas pendientes.<br>Pulse «Enviar respuesta»." : "No hay facturas con ese filtro.") + "</div>";
+  avance();
+}
+function unaLinea(i){ var d = D.d[i]; return esc(TIPOS[d[1]] || "Documento " + d[1]) + " N° " + esc(d[2]) + " · " + fecha(d[4]); }
+function unDoc(i){
+  var d = D.d[i], c = clase(i);
+  return '<div class="doc' + (d[5] < 0 ? " nc" : "") + '"><div class="l1"><span>' + esc(TIPOS[d[1]] || "Documento " + d[1]) + " N° " + esc(d[2]) +
+    "</span><b>" + miles(d[5]) + '</b></div><div class="l2">' + fecha(d[4]) + "</div>" +
+    '<select class="cta ' + c + '" data-i="' + i + '">' + opciones(mostrado(i)) + "</select>" +
+    '<textarea data-c="' + i + '" placeholder="Comentario para su contador (opcional)" rows="1">' + esc(estado.c[i] || "") + "</textarea></div>";
+}
+function avance(){
+  var n = D.d.length, ok = 0;
+  for (var i = 0; i < n; i++) if (valor(i)) ok++;
+  $("bar").style.width = (n ? 100 * ok / n : 0) + "%";
+  $("av").textContent = ok + " de " + n + " clasificadas";
+  $("enviar").textContent = ok === n ? "Enviar respuesta ✓" : "Enviar respuesta (" + ok + " de " + n + ")";
+}
+
+/* ---------- acciones ---------- */
+var pendienteNueva = null;
+function asignar(ids, cuenta){
+  ids.forEach(function(i){ if (cuenta) estado.a[i] = cuenta; else delete estado.a[i]; });
+  if (!cuenta) ids.forEach(function(i){ D.d[i][7] = 0; D.d[i][6] = -1; });
+  guardar();
+}
+function redibujarConScroll(){ var y = window.pageYOffset; dibujar(); window.scrollTo(0, y); }
+$("lista").addEventListener("change", function(e){
+  var t = e.target;
+  if (t.tagName === "TEXTAREA"){ var v = t.value.trim(); if (v) estado.c[t.dataset.c] = v; else delete estado.c[t.dataset.c]; guardar(); return; }
+  if (t.tagName !== "SELECT") return;
+  var ids = t.dataset.g !== undefined ? grupos[+t.dataset.g].slice() : [+t.dataset.i];
+  if (t.value === NUEVA){ pendienteNueva = ids; $("ncNom").value = ""; $("mCuenta").classList.add("on"); $("ncNom").focus(); return; }
+  var abierto = t.closest(".prov").classList.contains("abierto"), g = t.closest(".prov").dataset.g, prov = D.d[grupos[+g][0]][3];
+  asignar(ids, t.value);
+  redibujarConScroll();
+  if (abierto) reabrir(prov);
+});
+function reabrir(prov){
+  grupos.forEach(function(ids, g){ if (D.d[ids[0]][3] === prov){ var el = document.querySelector('.prov[data-g="' + g + '"]'); if (el) el.classList.add("abierto"); } });
+}
+$("lista").addEventListener("click", function(e){
+  var t = e.target;
+  if (t.dataset.abre !== undefined){ t.closest(".prov").classList.toggle("abierto"); return; }
+  if (t.dataset.conf !== undefined){
+    e.preventDefault();
+    grupos[+t.dataset.conf].forEach(function(i){ var s = mostrado(i); if (s) estado.a[i] = s; });
+    guardar(); redibujarConScroll();
+  }
+});
+$("ncOk").onclick = function(){
+  var nom = $("ncNom").value.replace(/\s+/g, " ").trim();
+  if (!nom) return;
+  var ya = cuentas().filter(function(c){ return sinTildes(c[1]) === sinTildes(nom); })[0];
+  if (ya) nom = ya[1]; else estado.k.push([$("ncCat").value, nom]);
+  asignar(pendienteNueva, nom);
+  $("mCuenta").classList.remove("on"); redibujarConScroll();
+};
+$("ncNo").onclick = function(){ $("mCuenta").classList.remove("on"); redibujarConScroll(); };
+$("ncNom").addEventListener("keydown", function(e){ if (e.key === "Enter") $("ncOk").click(); });
+$("buscar").addEventListener("input", dibujar);
+$("mes").addEventListener("change", dibujar);
+document.querySelector(".chips").addEventListener("click", function(e){
+  if (!e.target.dataset.f) return;
+  filtro = e.target.dataset.f;
+  [].forEach.call(this.children, function(b){ b.classList.toggle("on", b === e.target); });
+  dibujar(); window.scrollTo(0, 0);
+});
+$("okAyuda").onclick = function(){ $("ayuda").hidden = true; try { localStorage.setItem("clasif-ayuda", "1"); } catch(e){} };
+
+/* ---------- respuesta ---------- */
+function respuestaJson(){
+  var a = [];
+  D.d.forEach(function(d, i){
+    var v = valor(i), c = estado.c[i] || "";
+    if (v || c) a.push([d[1], d[2], D.s[d[3]][0], v, c]);
+  });
+  return JSON.stringify({v:1, c:D.c[0], k:estado.k, a:a, n:D.d.length});
+}
+function codigo(){
+  var bytes = utf8aBytes(respuestaJson());
+  if (window.CompressionStream && window.Response){
+    try {
+      var cs = new Blob([bytes]).stream().pipeThrough(new CompressionStream("deflate-raw"));
+      return new Response(cs).arrayBuffer().then(function(b){ return "CF1.z" + bytesAb64(new Uint8Array(b)) + ".FIN"; })
+        .catch(function(){ return "CF1.j" + bytesAb64(bytes) + ".FIN"; });
+    } catch(e){}
+  }
+  return Promise.resolve("CF1.j" + bytesAb64(bytes) + ".FIN");
+}
+function textoMensaje(cod){
+  return "Respuesta de clasificación de facturas — " + D.c[1] + "\n(No modifique el código de abajo)\n\n" + cod;
+}
+function nombreArchivo(){ return "Respuesta " + D.c[1].replace(/[\\\/:*?"<>|]+/g, "").slice(0, 50) + ".txt"; }
+function aviso(t){ var l = $("listo"); l.textContent = t; l.style.display = "block"; }
+function descargar(cod){
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([textoMensaje(cod)], {type:"text/plain"}));
+  a.download = nombreArchivo(); document.body.appendChild(a); a.click(); a.remove();
+  aviso("Archivo descargado. Envíelo a su contador por WhatsApp o correo.");
+}
+function copiar(cod){
+  var txt = textoMensaje(cod);
+  function viejo(){
+    var ta = document.createElement("textarea"); ta.value = txt; document.body.appendChild(ta); ta.select();
+    var ok = false; try { ok = document.execCommand("copy"); } catch(e){}
+    ta.remove();
+    aviso(ok ? "Respuesta copiada. Ahora péguela en un mensaje de WhatsApp o correo a su contador." : "No se pudo copiar. Use «Descargar archivo de respuesta».");
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText)
+    navigator.clipboard.writeText(txt).then(function(){ aviso("Respuesta copiada. Ahora péguela en un mensaje de WhatsApp o correo a su contador."); }, viejo);
+  else viejo();
+}
+$("enviar").onclick = function(){
+  var n = D.d.length, ok = 0, sug = 0;
+  for (var i = 0; i < n; i++){ if (valor(i)) ok++; else if (sugerida(i)) sug++; }
+  var falta = n - ok;
+  $("resumen").innerHTML = "<b>" + ok + " de " + n + " facturas clasificadas.</b>" +
+    (falta ? "<br>Faltan " + falta + (sug ? " (" + sug + " con sugerencia sin confirmar)" : "") + ". Puede enviar ahora y completar el resto después." : "<br>¡Todo completo!");
+  $("listo").style.display = "none";
+  $("compartir").hidden = !navigator.share;
+  $("mEnviar").classList.add("on");
+};
+$("cerrar").onclick = function(){ $("mEnviar").classList.remove("on"); };
+$("bajar").onclick = function(){ codigo().then(descargar); };
+$("copiar").onclick = function(){ codigo().then(copiar); };
+$("compartir").onclick = function(){
+  codigo().then(function(cod){
+    var datos = {title:"Respuesta de clasificación", text:textoMensaje(cod)};
+    try {
+      var f = new File([textoMensaje(cod)], nombreArchivo(), {type:"text/plain"});
+      if (navigator.canShare && navigator.canShare({files:[f]})) datos = {title:"Respuesta de clasificación", text:"Respuesta de clasificación de facturas — " + D.c[1], files:[f]};
+    } catch(e){}
+    navigator.share(datos).then(function(){ aviso("Listo. Si ya la envió, puede cerrar esta página."); })
+      .catch(function(e){ if (!e || e.name !== "AbortError") copiar(cod); });
+  });
+};
+
+/* ---------- inicio ---------- */
+try {
+  cargar();
+  $("tit").textContent = D.c[1];
+  $("sub").textContent = "Clasificación de facturas de compra";
+  document.title = "Clasificación de facturas — " + D.c[1];
+  var hm = D.p.length > 1 ? '<option value="">Todos los meses</option>' : "";
+  D.p.forEach(function(p, i){ var x = p.split("-"); hm += '<option value="' + i + '">' + MESES[+x[1]] + " " + x[0] + "</option>"; });
+  $("mes").innerHTML = hm;
+  try { if (localStorage.getItem("clasif-ayuda")) $("ayuda").hidden = true; } catch(e){}
+  $("app").hidden = false;
+  dibujar();
+} catch (e) {
+  $("error").hidden = false;
+}
+</script>
+</body>
+</html>
