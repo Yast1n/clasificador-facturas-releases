@@ -75,6 +75,7 @@ footer div{max-width:760px;margin:0 auto}
 .caja input,.caja select{width:100%;padding:12px;border:1px solid #cbd2d9;border-radius:10px;font-size:16px;margin-bottom:10px;background:#fff}
 .aviso{background:#fff8e1;border-radius:10px;padding:10px 12px;font-size:14px;margin-bottom:12px}
 .listo{background:#f0fff4;border:1px solid #9ae6b4;border-radius:10px;padding:10px 12px;font-size:14px;margin-top:10px;display:none}
+#cargando{text-align:center;color:#627d98;padding:80px 20px;font-size:17px}
 #error{max-width:560px;margin:60px auto;padding:24px;background:#fff;border-radius:14px;text-align:center}
 @media(min-width:700px){.modal{align-items:center}.caja{border-radius:18px}}
 </style>
@@ -127,6 +128,7 @@ footer div{max-width:760px;margin:0 auto}
   <button class="btn gris" id="cerrar" type="button">Volver</button>
 </div></div>
 
+<div id="cargando">Abriendo sus facturas…</div>
 <div id="error" hidden>
   <h2>No se pudo abrir el formulario</h2>
   <p id="errTxt">El enlace está incompleto. Pida a su contador que se lo envíe nuevamente, o que le mande el formulario como archivo.</p>
@@ -250,8 +252,29 @@ function $(id){ return document.getElementById(id); }
 
 /* ---------- carga de datos ---------- */
 var D, CLAVE, estado, filtro = "pend", grupos = [];
-function cargar(){
-  var crudo = DATOS_INCLUIDOS.length > 20 ? DATOS_INCLUIDOS : (location.hash || "").replace(/^#/, "");
+function Fallo(texto){ this.texto = texto; }
+function obtenerCadena(){
+  if (DATOS_INCLUIDOS.length > 20) return Promise.resolve(DATOS_INCLUIDOS);
+  var h = (location.hash || "").replace(/^#/, ""), m = location.pathname.match(/^\/([A-Za-z0-9]{6,16})\/?$/);
+  if (m && h && h.length <= 43){                     // link corto: id en la ruta, clave en el #
+    if (!window.crypto || !crypto.subtle) return Promise.reject(new Fallo("Su navegador es muy antiguo para abrir este link. Pruebe con Chrome o Safari actualizados."));
+    return fetch("/api/f/" + m[1], {cache: "no-store"}).then(function(r){
+      if (r.status === 404) throw new Fallo("Este link caducó o no existe. Pida a su contador que le envíe uno nuevo.");
+      if (!r.ok) throw new Fallo("El servidor no respondió. Intente nuevamente en unos minutos.");
+      return r.arrayBuffer();
+    }, function(){ throw new Fallo("No hay conexión a internet. Conéctese y vuelva a abrir el link."); })
+    .then(function(buf){
+      var datos = new Uint8Array(buf);
+      return crypto.subtle.importKey("raw", b64aBytes(h), "AES-GCM", false, ["decrypt"]).then(function(k){
+        return crypto.subtle.decrypt({name: "AES-GCM", iv: datos.subarray(0, 12)}, k, datos.subarray(12));
+      }).then(function(plano){ return bytesAutf8(new Uint8Array(plano)); }, function(){
+        throw new Fallo("El link está incompleto: falta la parte final. Pida a su contador que se lo envíe nuevamente.");
+      });
+    });
+  }
+  return Promise.resolve(h);
+}
+function cargar(crudo){
   if (!crudo) throw new Error("vacio");
   var bytes = b64aBytes(crudo.slice(1));
   if (crudo.charAt(0) === "z") bytes = inflar(bytes);
@@ -506,8 +529,8 @@ $("compartir").onclick = function(){
 };
 
 /* ---------- inicio ---------- */
-try {
-  cargar();
+function iniciar(crudo){
+  cargar(crudo);
   $("tit").textContent = D.c[1];
   $("sub").textContent = "Clasificación de facturas de compra";
   document.title = "Clasificación de facturas — " + D.c[1];
@@ -515,11 +538,15 @@ try {
   D.p.forEach(function(p, i){ var x = p.split("-"); hm += '<option value="' + i + '">' + MESES[+x[1]] + " " + x[0] + "</option>"; });
   $("mes").innerHTML = hm;
   try { if (localStorage.getItem("clasif-ayuda")) $("ayuda").hidden = true; } catch(e){}
+  $("cargando").hidden = true;
   $("app").hidden = false;
   dibujar();
-} catch (e) {
-  $("error").hidden = false;
 }
+obtenerCadena().then(iniciar).catch(function(e){
+  $("cargando").hidden = true;
+  if (e instanceof Fallo) $("errTxt").textContent = e.texto;
+  $("error").hidden = false;
+});
 </script>
 </body>
 </html>
