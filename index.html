@@ -37,9 +37,23 @@ select.cta.ok{border-color:#38a169;background:#f0fff4}
 select.cta.sug{border-color:#4299e1;background:#ebf8ff}
 .nota{font-size:12px;color:#2b6cb0;margin-top:4px}
 .mas{display:block;width:100%;text-align:left;border:0;border-top:1px solid #e4e7eb;background:#f8fafc;padding:10px 14px;font-size:14px;color:#334e68;font-weight:600}
-.docs{display:none;border-top:1px solid #e4e7eb}
-.prov.abierto .docs{display:block}
-.doc{padding:10px 14px;border-bottom:1px solid #eef1f4}
+.modo{display:flex;gap:6px;padding:2px 14px 10px}
+.modo button{flex:1;padding:8px 4px;border:1px solid #cbd2d9;background:#f8fafc;border-radius:8px;font-size:13px;color:#486581;font-weight:600}
+.modo button.on{background:#d9e2ec;border-color:#334e68;color:#102a43}
+.docs{border-top:1px solid #e4e7eb}
+.herr{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 14px;font-size:12px;color:#627d98;background:#f8fafc}
+.herr button{border:1px solid #cbd2d9;background:#fff;border-radius:6px;padding:5px 8px;font-size:12px;color:#334e68;margin-left:4px;white-space:nowrap}
+.lote{padding:8px 14px 10px;font-size:13px;color:#627d98;background:#f8fafc;border-bottom:1px solid #e4e7eb}
+.lote.on{background:#ebf8ff;color:#1f2933;position:sticky;top:96px;z-index:2;box-shadow:0 2px 4px rgba(0,0,0,.08)}
+.lote select{margin-top:6px}
+.doc{padding:10px 14px 10px 6px;border-bottom:1px solid #eef1f4;display:flex;gap:2px}
+.doc.marc{background:#f0f9ff}
+.doc .chk{padding:2px 8px 8px;display:block}
+.doc .chk input{width:22px;height:22px}
+.doc .cuerpo{flex:1;min-width:0}
+.nota.nc{color:#c53030}
+.com{border:0;background:none;color:#627d98;font-size:12px;padding:6px 0 0}
+.fila textarea{width:100%;padding:8px;border:1px solid #cbd2d9;border-radius:8px;font:inherit;font-size:14px;resize:vertical;min-height:38px}
 .doc:last-child{border-bottom:0}
 .doc .l1{display:flex;justify-content:space-between;gap:8px;font-size:14px}
 .doc .l1 b{white-space:nowrap}
@@ -76,7 +90,7 @@ footer div{max-width:760px;margin:0 auto}
 <main>
   <div class="ayuda" id="ayuda">
     <b>¿Qué debe hacer?</b>
-    Indique a qué corresponde cada compra eligiendo una cuenta de la lista. Si todas las facturas de un proveedor son de lo mismo, basta elegirla una vez. Las azules ya traen una sugerencia: revísela. Al terminar pulse <b style="display:inline">Enviar respuesta</b>. Puede cerrar y seguir después: su avance queda guardado en este equipo.
+    Indique a qué corresponde cada compra eligiendo una cuenta de la lista. Si todas las facturas de un proveedor son de lo mismo, basta elegirla una vez. Si a un mismo proveedor le compró cosas distintas, pulse <b style="display:inline">Son compras distintas</b> y clasifique cada factura, o marque varias para clasificarlas juntas. Las azules ya traen una sugerencia: revísela. Al terminar pulse <b style="display:inline">Enviar respuesta</b>. Puede cerrar y seguir después: su avance queda guardado en este equipo.
     <br><button type="button" id="okAyuda">Entendido</button>
   </div>
   <div class="filtros">
@@ -260,8 +274,9 @@ function sugerida(i){ var d = D.d[i]; return !(i in estado.a) && d[7] && d[6] >=
 function mostrado(i){ return valor(i) || sugerida(i); }
 
 /* ---------- dibujo ---------- */
-function opciones(sel){
-  var h = '<option value="">— Elija la cuenta —</option>', cats = [], porCat = {};
+var abiertos = {}, marcados = {}, comAbierto = {};      // por proveedor: detalle abierto · por factura: marcada
+function opciones(sel, primera){
+  var h = '<option value="">' + (primera || "— Elija la cuenta —") + "</option>", cats = [], porCat = {};
   cuentas().forEach(function(c){ if (!porCat[c[0]]){ porCat[c[0]] = []; cats.push(c[0]); } porCat[c[0]].push(c[1]); });
   cats.forEach(function(cat){
     h += '<optgroup label="' + esc(cat) + '">';
@@ -272,12 +287,14 @@ function opciones(sel){
 }
 function fecha(n){ var s = ("000000" + n).slice(-6); return s.slice(4) + "-" + s.slice(2,4) + "-20" + s.slice(0,2); }
 function clase(i){ return valor(i) ? "ok" : sugerida(i) ? "sug" : ""; }
+function esNC(i){ var t = D.d[i][1]; return t === 60 || t === 61 || t === 106 || t === 112; }
+function nombreDoc(i){ var d = D.d[i]; return esc(TIPOS[d[1]] || "Documento " + d[1]) + " N° " + esc(d[2]); }
 function dibujar(){
   var q = sinTildes($("buscar").value.trim()), mes = $("mes").value, porProv = {}, orden = [];
   D.d.forEach(function(d, i){
     if (mes !== "" && String(d[0]) !== mes) return;
     var st = clase(i);
-    if (filtro === "pend" && st === "ok") return;
+    if (filtro === "pend" && st === "ok" && !marcados[i]) return;
     if (filtro === "sug" && st !== "sug") return;
     var p = D.s[d[3]];
     if (q && sinTildes(p[1] + " " + p[0] + " " + d[2]).indexOf(q) < 0) return;
@@ -288,31 +305,59 @@ function dibujar(){
   grupos = orden.map(function(p){ return porProv[p]; });
   var h = "";
   grupos.forEach(function(ids, g){
-    var p = D.s[D.d[ids[0]][3]], total = 0, vals = {}, st = {ok:0, sug:0, "":0};
-    ids.forEach(function(i){ total += D.d[i][5]; vals[mostrado(i)] = 1; st[clase(i)]++; });
-    var comun = Object.keys(vals).length === 1 ? Object.keys(vals)[0] : null;
+    var prov = D.d[ids[0]][3], p = D.s[prov], total = 0, cuenta = {}, st = {ok:0, sug:0, "":0}, nm = 0;
+    ids.forEach(function(i){
+      total += D.d[i][5]; st[clase(i)]++;
+      var m = mostrado(i) || ""; cuenta[m] = (cuenta[m] || 0) + 1;
+      if (marcados[i]) nm++;
+    });
+    var claves = Object.keys(cuenta), comun = claves.length === 1 ? claves[0] : null;
     var cls = st[""] ? "" : st.sug ? "sug" : "ok";
-    h += '<div class="prov ' + cls + '" data-g="' + g + '"><div class="cab"><div class="nom">' + esc(p[1]) + '</div>' +
-         '<div class="det"><span>' + (ids.length === 1 ? unaLinea(ids[0]) : ids.length + " documentos · RUT " + esc(p[0])) +
-         "</span><b>" + miles(total) + "</b></div></div>" +
-         '<div class="fila"><select class="cta ' + cls + '" data-g="' + g + '">' +
-         (comun === null ? '<option value="" selected>— Varias cuentas (ver detalle) —</option>' + opciones("").replace(/^<option value="">[^<]*<\/option>/, "") : opciones(comun)) +
-         "</select>" + (cls === "sug" ? '<div class="nota">Sugerencia automática: confirme o cambie.' +
-         ' <a href="#" data-conf="' + g + '">Confirmar</a></div>' : "") + "</div>" +
-         '<button type="button" class="mas" data-abre="' + g + '">' +
-         (ids.length === 1 ? "Agregar comentario" : "Ver las " + ids.length + " facturas por separado") + "</button>" +
-         '<div class="docs">' + ids.map(unDoc).join("") + "</div></div>";
+    var varios = ids.length > 1;
+    var abierto = abiertos[prov] !== undefined ? abiertos[prov] : (varios && comun === null);
+    h += '<div class="prov ' + cls + (abierto ? " abierto" : "") + '" data-g="' + g + '"><div class="cab"><div class="nom">' + esc(p[1]) + "</div>" +
+         '<div class="det"><span>' + (varios ? ids.length + " documentos · RUT " + esc(p[0]) : nombreDoc(ids[0]) + " · " + fecha(D.d[ids[0]][4])) +
+         "</span><b>" + miles(total) + "</b></div></div>";
+    if (!varios){
+      var i0 = ids[0];
+      h += '<div class="fila"><select class="cta ' + cls + '" data-i="' + i0 + '">' + opciones(mostrado(i0)) + "</select>" + notaSug(cls, g) +
+           (esNC(i0) ? '<div class="nota nc">Nota de crédito: clasifíquela igual que la factura que rebaja.</div>' : "") + "</div>" +
+           (abierto || estado.c[i0] ? '<div class="fila"><textarea data-c="' + i0 + '" placeholder="Comentario para su contador (opcional)" rows="1">' + esc(estado.c[i0] || "") + "</textarea></div>"
+                    : '<button type="button" class="mas" data-abre="' + g + '">Agregar comentario</button>') + "</div>";
+      return;
+    }
+    h += '<div class="modo"><button type="button" data-modo="0" data-g="' + g + '"' + (abierto ? "" : ' class="on"') + ">Todo es lo mismo</button>" +
+         '<button type="button" data-modo="1" data-g="' + g + '"' + (abierto ? ' class="on"' : "") + ">Son compras distintas</button></div>";
+    if (!abierto){
+      h += '<div class="fila"><select class="cta ' + cls + '" data-g="' + g + '">' +
+           opciones(comun || "", comun === null ? "— Elija una cuenta para las " + ids.length + " —" : null) + "</select>" + notaSug(cls, g) + "</div></div>";
+      return;
+    }
+    var resumen = claves.sort(function(x, y){ return cuenta[y] - cuenta[x]; }).map(function(c){ return esc(c || "Pendientes") + ": " + cuenta[c]; }).join(" · ");
+    h += '<div class="docs"><div class="herr"><span>' + resumen + "</span><span>" +
+         '<button type="button" data-marcar="1" data-g="' + g + '">Marcar todas</button>' +
+         '<button type="button" data-marcar="0" data-g="' + g + '">Ninguna</button></span></div>' +
+         '<div class="lote' + (nm ? " on" : "") + '">' + (nm
+            ? "<b>" + nm + (nm === 1 ? " marcada" : " marcadas") + ":</b> clasificarlas juntas como" +
+              '<select class="cta" data-lote="' + g + '">' + opciones("") + "</select>"
+            : "Elija la cuenta de cada factura, o marque varias con ☑ para clasificarlas juntas.") + "</div>" +
+         ids.map(unDoc).join("") + "</div></div>";
   });
   $("lista").innerHTML = h || '<div class="vacio">' + (filtro === "pend" && !q ? "🎉 No quedan facturas pendientes.<br>Pulse «Enviar respuesta»." : "No hay facturas con ese filtro.") + "</div>";
   avance();
 }
-function unaLinea(i){ var d = D.d[i]; return esc(TIPOS[d[1]] || "Documento " + d[1]) + " N° " + esc(d[2]) + " · " + fecha(d[4]); }
+function notaSug(cls, g){
+  return cls === "sug" ? '<div class="nota">Sugerencia automática: confirme o cambie. <a href="#" data-conf="' + g + '">Confirmar</a></div>' : "";
+}
 function unDoc(i){
   var d = D.d[i], c = clase(i);
-  return '<div class="doc' + (d[5] < 0 ? " nc" : "") + '"><div class="l1"><span>' + esc(TIPOS[d[1]] || "Documento " + d[1]) + " N° " + esc(d[2]) +
-    "</span><b>" + miles(d[5]) + '</b></div><div class="l2">' + fecha(d[4]) + "</div>" +
+  return '<div class="doc' + (esNC(i) ? " nc" : "") + (marcados[i] ? " marc" : "") + '"><label class="chk"><input type="checkbox" data-m="' + i + '"' + (marcados[i] ? " checked" : "") + "></label>" +
+    '<div class="cuerpo"><div class="l1"><span>' + nombreDoc(i) + "</span><b>" + miles(d[5]) + '</b></div><div class="l2">' + fecha(d[4]) +
+    (esNC(i) ? " · Nota de crédito: va igual que la factura que rebaja" : "") + "</div>" +
     '<select class="cta ' + c + '" data-i="' + i + '">' + opciones(mostrado(i)) + "</select>" +
-    '<textarea data-c="' + i + '" placeholder="Comentario para su contador (opcional)" rows="1">' + esc(estado.c[i] || "") + "</textarea></div>";
+    (c === "sug" ? '<div class="nota">Sugerencia: <a href="#" data-conf1="' + i + '">Confirmar</a></div>' : "") +
+    (estado.c[i] || comAbierto[i] ? '<textarea data-c="' + i + '" placeholder="Comentario para su contador (opcional)" rows="1">' + esc(estado.c[i] || "") + "</textarea>"
+                                  : '<button type="button" class="com" data-com="' + i + '">＋ Agregar comentario</button>') + "</div></div>";
 }
 function avance(){
   var n = D.d.length, ok = 0;
@@ -325,31 +370,50 @@ function avance(){
 /* ---------- acciones ---------- */
 var pendienteNueva = null;
 function asignar(ids, cuenta){
-  ids.forEach(function(i){ if (cuenta) estado.a[i] = cuenta; else delete estado.a[i]; });
-  if (!cuenta) ids.forEach(function(i){ D.d[i][7] = 0; D.d[i][6] = -1; });
+  ids.forEach(function(i){
+    if (cuenta) estado.a[i] = cuenta; else { delete estado.a[i]; D.d[i][7] = 0; D.d[i][6] = -1; }
+    delete marcados[i];
+  });
   guardar();
 }
 function redibujarConScroll(){ var y = window.pageYOffset; dibujar(); window.scrollTo(0, y); }
+function marcadasDe(g){ return grupos[g].filter(function(i){ return marcados[i]; }); }
 $("lista").addEventListener("change", function(e){
   var t = e.target;
   if (t.tagName === "TEXTAREA"){ var v = t.value.trim(); if (v) estado.c[t.dataset.c] = v; else delete estado.c[t.dataset.c]; guardar(); return; }
+  if (t.type === "checkbox"){ if (t.checked) marcados[t.dataset.m] = true; else delete marcados[t.dataset.m]; redibujarConScroll(); return; }
   if (t.tagName !== "SELECT") return;
-  var ids = t.dataset.g !== undefined ? grupos[+t.dataset.g].slice() : [+t.dataset.i];
+  var ids;
+  if (t.dataset.lote !== undefined){ ids = marcadasDe(+t.dataset.lote); if (!t.value) return; }
+  else if (t.dataset.g !== undefined){
+    ids = grupos[+t.dataset.g].slice();
+    var distintas = {}; ids.forEach(function(i){ if (valor(i)) distintas[valor(i)] = 1; });
+    if (t.value && t.value !== NUEVA && Object.keys(distintas).length > 1 &&
+        !confirm("Estas " + ids.length + " facturas tienen cuentas distintas. ¿Dejarlas todas como «" + t.value + "»?")){ redibujarConScroll(); return; }
+    abiertos[D.d[ids[0]][3]] = false;
+  }
+  else ids = [+t.dataset.i];
   if (t.value === NUEVA){ pendienteNueva = ids; $("ncNom").value = ""; $("mCuenta").classList.add("on"); $("ncNom").focus(); return; }
-  var abierto = t.closest(".prov").classList.contains("abierto"), g = t.closest(".prov").dataset.g, prov = D.d[grupos[+g][0]][3];
   asignar(ids, t.value);
   redibujarConScroll();
-  if (abierto) reabrir(prov);
 });
-function reabrir(prov){
-  grupos.forEach(function(ids, g){ if (D.d[ids[0]][3] === prov){ var el = document.querySelector('.prov[data-g="' + g + '"]'); if (el) el.classList.add("abierto"); } });
-}
 $("lista").addEventListener("click", function(e){
-  var t = e.target;
-  if (t.dataset.abre !== undefined){ t.closest(".prov").classList.toggle("abierto"); return; }
-  if (t.dataset.conf !== undefined){
+  var t = e.target, g = t.dataset.g !== undefined ? +t.dataset.g : null;
+  if (t.dataset.com !== undefined){ comAbierto[t.dataset.com] = true; redibujarConScroll(); var ta = document.querySelector('textarea[data-c="' + t.dataset.com + '"]'); if (ta) ta.focus(); return; }
+  if (t.dataset.abre !== undefined){ abiertos[D.d[grupos[+t.dataset.abre][0]][3]] = true; redibujarConScroll(); return; }
+  if (t.dataset.modo !== undefined){
+    var prov = D.d[grupos[g][0]][3];
+    abiertos[prov] = t.dataset.modo === "1";
+    if (!abiertos[prov]) grupos[g].forEach(function(i){ delete marcados[i]; });
+    redibujarConScroll(); return;
+  }
+  if (t.dataset.marcar !== undefined){
+    grupos[g].forEach(function(i){ if (t.dataset.marcar === "1") marcados[i] = true; else delete marcados[i]; });
+    redibujarConScroll(); return;
+  }
+  if (t.dataset.conf !== undefined || t.dataset.conf1 !== undefined){
     e.preventDefault();
-    grupos[+t.dataset.conf].forEach(function(i){ var s = mostrado(i); if (s) estado.a[i] = s; });
+    (t.dataset.conf1 !== undefined ? [+t.dataset.conf1] : grupos[+t.dataset.conf]).forEach(function(i){ var s = mostrado(i); if (s) estado.a[i] = s; });
     guardar(); redibujarConScroll();
   }
 });
